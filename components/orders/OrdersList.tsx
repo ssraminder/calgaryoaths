@@ -23,6 +23,7 @@ const STATUS_TONE: Record<string, string> = {
   awaiting_customer: 'bg-amber-100 text-amber-800',
   customer_completed: 'bg-blue-100 text-blue-800',
   awaiting_payment: 'bg-amber-100 text-amber-800',
+  partially_paid: 'bg-orange-100 text-orange-800',
   paid: 'bg-green-100 text-green-800',
   completed: 'bg-green-100 text-green-800',
   cancelled: 'bg-red-100 text-red-800',

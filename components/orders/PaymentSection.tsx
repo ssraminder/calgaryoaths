@@ -106,7 +106,7 @@ export default function PaymentSection({
         disabled={disabled || saving}
         className="w-full rounded-md bg-navy py-2.5 text-sm font-medium text-white hover:bg-navy/90 disabled:opacity-50"
       >
-        {saving ? 'Recording…' : 'Mark paid'}
+        {saving ? 'Recording…' : 'Record payment'}
       </button>
     </form>
   );

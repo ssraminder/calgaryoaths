@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { verifyStaff } from '@/lib/orders/auth';
 import { paymentSchema } from '@/lib/orders/schema';
-import { summarizeOrderPayments } from '@/lib/payments/payment-requests';
+import { recomputeOrderPayments } from '@/lib/payments/payment-requests';
 
 export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
   const staff = await verifyStaff(req);
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
   // Customer name, email, and phone are required before an order can be paid.
   const { data: order } = await supabaseAdmin
     .from('co_orders')
-    .select('customer_name, customer_email, customer_phone')
+    .select('customer_name, customer_email, customer_phone, total_cents, manual_paid_cents, payment_reference')
     .eq('id', id)
     .single();
   if (!order) {
@@ -36,29 +36,17 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
     );
   }
 
-  const now = new Date().toISOString();
-
-  // Online (Stripe) payments already attached to the order count toward what's been paid.
-  const { data: stripePayments } = await supabaseAdmin
-    .from('co_payment_requests')
-    .select('status, amount_paid_cents, amount_refunded_cents')
-    .eq('order_id', id);
-  const { stripePaidCents } = summarizeOrderPayments({
-    totalCents: 0,
-    manualPaidCents: 0,
-    requests: stripePayments || [],
-  });
-
   const { error } = await supabaseAdmin
     .from('co_orders')
     .update({
       payment_method: parsed.data.payment_method,
-      payment_reference: parsed.data.payment_reference ?? null,
-      manual_paid_cents: parsed.data.amount_paid_cents,
-      amount_paid_cents: parsed.data.amount_paid_cents + stripePaidCents,
-      paid_at: now,
+      // Each recorded payment adds to earlier ones (a partially paid order can be paid in instalments).
+      payment_reference: [order.manual_paid_cents ? order.payment_reference : null, parsed.data.payment_reference]
+        .filter(Boolean).join('; ') || null,
+      manual_paid_cents: (order.manual_paid_cents ?? 0) + parsed.data.amount_paid_cents,
       paid_recorded_by: staff.id,
-      status: 'paid',
+      // A $0 order (e.g. fully discounted) has nothing to cover, so recording it settles it.
+      ...(order.total_cents <= 0 ? { status: 'paid', paid_at: new Date().toISOString() } : {}),
     })
     .eq('id', id);
 
@@ -67,5 +55,14 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
     return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, paid_at: now });
+  // Status follows the money: paid in full → paid, less → partially paid.
+  const result = await recomputeOrderPayments(id);
+  if (!result) return NextResponse.json({ error: 'Failed to update payment status' }, { status: 500 });
+
+  return NextResponse.json({
+    ok: true,
+    status: result.status,
+    paid_cents: result.summary.paidCents,
+    balance_cents: result.summary.balanceCents,
+  });
 }

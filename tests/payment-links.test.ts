@@ -58,7 +58,7 @@ import { GET as listGET, POST as createPOST } from '@/app/api/payment-requests/r
 import { POST as sendPOST } from '@/app/api/payment-requests/[id]/send/route';
 import { POST as cancelPOST } from '@/app/api/payment-requests/[id]/cancel/route';
 import { POST as attachPOST } from '@/app/api/payment-requests/[id]/attach/route';
-import { POST as settlePOST } from '@/app/api/orders/[id]/settle-payments/route';
+import { POST as handoffPOST } from '@/app/api/orders/[id]/handoff/route';
 import { POST as checkoutPOST } from '@/app/api/pay/[token]/checkout/route';
 import { POST as manualPaymentPOST } from '@/app/api/orders/[id]/payment/route';
 
@@ -177,20 +177,25 @@ describe('payment math', () => {
     expect(s).toEqual({ manualPaidCents: 3000, stripePaidCents: 9000, paidCents: 12000, balanceCents: 0 });
   });
 
-  it('moves status only when it should', () => {
-    expect(nextOrderStatus({ status: 'awaiting_payment', totalCents: 100, paidCents: 100 })).toBe('paid');
-    expect(nextOrderStatus({ status: 'customer_completed', totalCents: 100, paidCents: 150 })).toBe('paid');
-    expect(nextOrderStatus({ status: 'awaiting_payment', totalCents: 100, paidCents: 99 })).toBe('awaiting_payment');
-    // Prepaid draft keeps going through the normal flow unless staff settles it.
-    expect(nextOrderStatus({ status: 'draft', totalCents: 100, paidCents: 100 })).toBe('draft');
-    expect(nextOrderStatus({ status: 'draft', totalCents: 100, paidCents: 100, settle: true })).toBe('paid');
-    // A draft with no items yet (total 0) is never "covered".
-    expect(nextOrderStatus({ status: 'draft', totalCents: 0, paidCents: 100, settle: true })).toBe('draft');
-    // Staff can mark paid for less by hand; only a refund reverts it.
-    expect(nextOrderStatus({ status: 'paid', totalCents: 100, paidCents: 50 })).toBe('paid');
-    expect(nextOrderStatus({ status: 'paid', totalCents: 100, paidCents: 50, revert: true })).toBe('awaiting_payment');
-    expect(nextOrderStatus({ status: 'completed', totalCents: 100, paidCents: 0, revert: true })).toBe('completed');
-    expect(nextOrderStatus({ status: 'cancelled', totalCents: 100, paidCents: 100, settle: true })).toBe('cancelled');
+  it('status follows the money at any stage', () => {
+    // Fully paid → paid, whatever stage the order is at
+    for (const status of ['draft', 'awaiting_customer', 'customer_completed', 'awaiting_payment', 'partially_paid'] as const) {
+      expect(nextOrderStatus({ status, totalCents: 100, paidCents: 100 })).toBe('paid');
+      expect(nextOrderStatus({ status, totalCents: 100, paidCents: 40 })).toBe('partially_paid');
+    }
+    expect(nextOrderStatus({ status: 'awaiting_payment', totalCents: 100, paidCents: 150 })).toBe('paid');
+    // Total went up after being paid → partially paid
+    expect(nextOrderStatus({ status: 'paid', totalCents: 150, paidCents: 100 })).toBe('partially_paid');
+    // Nothing paid: workflow statuses are left alone; payment statuses fall back to awaiting payment
+    expect(nextOrderStatus({ status: 'draft', totalCents: 100, paidCents: 0 })).toBe('draft');
+    expect(nextOrderStatus({ status: 'customer_completed', totalCents: 100, paidCents: 0 })).toBe('customer_completed');
+    expect(nextOrderStatus({ status: 'paid', totalCents: 100, paidCents: 0 })).toBe('awaiting_payment');
+    expect(nextOrderStatus({ status: 'partially_paid', totalCents: 100, paidCents: 0 })).toBe('awaiting_payment');
+    // No items yet (total 0): can't judge, leave it
+    expect(nextOrderStatus({ status: 'draft', totalCents: 0, paidCents: 100 })).toBe('draft');
+    // Completed and cancelled orders are never changed
+    expect(nextOrderStatus({ status: 'completed', totalCents: 100, paidCents: 0 })).toBe('completed');
+    expect(nextOrderStatus({ status: 'cancelled', totalCents: 100, paidCents: 100 })).toBe('cancelled');
   });
 });
 
@@ -353,13 +358,13 @@ describe('webhook: paid links', () => {
     expect(h.emails).toHaveLength(sent);
   });
 
-  it('a partial payment leaves the order awaiting payment and sends a receipt with the balance', async () => {
+  it('a partial payment makes the order partially paid and sends a receipt with the balance', async () => {
     h.db.tables.co_orders.push(order({ total_cents: 20000 }));
     h.db.tables.co_payment_requests.push(paymentRequest({ order_id: ORDER_ID, amount_cents: 5000 }));
 
     await handlePaymentRequestCheckoutCompleted(session('pr-1', 5000));
 
-    expect(orderRow()).toMatchObject({ status: 'awaiting_payment', amount_paid_cents: 5000, invoice_number: null });
+    expect(orderRow()).toMatchObject({ status: 'partially_paid', amount_paid_cents: 5000, invoice_number: null });
     const receipt = h.emails.find((e) => e.to === 'pat@example.com')!;
     expect(receipt.subject).toContain('Payment received');
     expect(receipt.html).toContain('$150.00'); // remaining balance
@@ -412,27 +417,46 @@ describe('paying before the order exists', () => {
     expect((await attachPOST(post('/api/payment-requests/pr-1/attach', { order_id: ORDER2_ID }), { params: { id: 'pr-1' } })).status).toBe(400);
   });
 
-  it('a prepaid draft stays a draft until staff confirm it paid', async () => {
+  it('attaching a full payment to a draft marks it paid right away and emails the invoice', async () => {
     h.db.tables.co_payment_requests.push(paymentRequest({ status: 'paid', amount_paid_cents: 10000, stripe_payment_intent_id: 'pi_pre', paid_at: '2026-11-30T18:00:00Z' }));
     h.db.tables.co_orders.push(order({ status: 'draft' }));
 
-    await attachPOST(post('/api/payment-requests/pr-1/attach', { order_id: ORDER_ID }), { params: { id: 'pr-1' } });
-    expect(orderRow()).toMatchObject({ status: 'draft', amount_paid_cents: 10000 });
-    expect(h.emails).toHaveLength(0);
-
-    const res = await settlePOST(post(`/api/orders/${ORDER_ID}/settle-payments`), { params: { id: ORDER_ID } });
-    expect(res.status).toBe(200);
-    expect(orderRow()).toMatchObject({ status: 'paid', paid_at: '2026-11-30T18:00:00Z', invoice_number: 'APO-2026-0042' });
+    const res = await attachPOST(post('/api/payment-requests/pr-1/attach', { order_id: ORDER_ID }), { params: { id: 'pr-1' } });
+    expect(await res.json()).toMatchObject({ order_status: 'paid', balance_cents: 0, invoice_sent: true });
+    expect(orderRow()).toMatchObject({ status: 'paid', amount_paid_cents: 10000, paid_at: '2026-11-30T18:00:00Z', invoice_number: 'APO-2026-0042' });
     expect(h.emails[0].subject).toContain('- paid');
   });
 
-  it('settle refuses when payments do not cover the order', async () => {
-    h.db.tables.co_payment_requests.push(paymentRequest({ order_id: ORDER_ID, status: 'paid', amount_paid_cents: 4000 }));
+  it('attaching part of the total makes the order partially paid (no invoice yet)', async () => {
+    h.db.tables.co_payment_requests.push(paymentRequest({ status: 'paid', amount_paid_cents: 4000 }));
     h.db.tables.co_orders.push(order({ status: 'draft' }));
-    const res = await settlePOST(post(`/api/orders/${ORDER_ID}/settle-payments`), { params: { id: ORDER_ID } });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('$60.00 outstanding');
-    expect(orderRow().status).toBe('draft');
+
+    const res = await attachPOST(post('/api/payment-requests/pr-1/attach', { order_id: ORDER_ID }), { params: { id: 'pr-1' } });
+    expect(await res.json()).toMatchObject({ order_status: 'partially_paid', balance_cents: 6000, invoice_sent: false });
+    expect(orderRow()).toMatchObject({ status: 'partially_paid', amount_paid_cents: 4000, paid_at: null, invoice_number: null });
+    expect(h.emails).toHaveLength(0);
+  });
+
+  it('a prepaid order with no items yet waits, then becomes paid when items are added', async () => {
+    h.db.tables.co_payment_requests.push(paymentRequest({ status: 'paid', amount_paid_cents: 10000, order_id: ORDER_ID, stripe_payment_intent_id: 'pi_pre' }));
+    h.db.tables.co_orders.push(order({ status: 'draft', total_cents: 0, subtotal_cents: 0, tax_cents: 0, discount_cents: 0, travel_fee_cents: null }));
+    h.db.tables.co_order_items = [];
+
+    // Simulate the order edit route's recompute after items bring the total to $100.
+    orderRow().total_cents = 10000;
+    const { recomputeOrderPayments } = await import('@/lib/payments/payment-requests');
+    const result = await recomputeOrderPayments(ORDER_ID);
+    expect(result).toMatchObject({ status: 'paid', becamePaid: true });
+    expect(result?.summary.stripePaidCents).toBe(10000);
+  });
+
+  it('handing a prepaid order to the customer keeps it paid', async () => {
+    h.db.tables.co_payment_requests.push(paymentRequest({ status: 'paid', amount_paid_cents: 10000, order_id: ORDER_ID }));
+    h.db.tables.co_orders.push(order({ status: 'paid', amount_paid_cents: 10000, payment_method: 'stripe' }));
+    const res = await handoffPOST(post(`/api/orders/${ORDER_ID}/handoff`), { params: { id: ORDER_ID } });
+    expect(res.status).toBe(200);
+    expect(orderRow().handoff_token).toBeTruthy();
+    expect(orderRow().status).toBe('paid');
   });
 
   it('an unpaid link can be attached too; paying it later settles the order', async () => {
@@ -459,6 +483,15 @@ describe('refunds and manual payments', () => {
     expect(orderRow()).toMatchObject({ status: 'awaiting_payment', amount_paid_cents: 0, payment_method: null, paid_at: null });
   });
 
+  it('a partial refund makes a paid order partially paid', async () => {
+    h.db.tables.co_orders.push(order());
+    h.db.tables.co_payment_requests.push(paymentRequest({ order_id: ORDER_ID }));
+    await handlePaymentRequestCheckoutCompleted(session('pr-1', 10000, 'pi_pr'));
+    await handlePaymentRequestRefund({ payment_intent: 'pi_pr', amount: 10000, amount_refunded: 2500 } as Stripe.Charge);
+    expect(prRow()).toMatchObject({ status: 'paid', amount_refunded_cents: 2500 });
+    expect(orderRow()).toMatchObject({ status: 'partially_paid', amount_paid_cents: 7500, paid_at: null });
+  });
+
   it('refunds for other payments (bookings) are left to the booking handler', async () => {
     expect(await handlePaymentRequestRefund({ payment_intent: 'pi_booking', amount: 4000, amount_refunded: 4000 } as Stripe.Charge)).toBe(false);
   });
@@ -472,5 +505,33 @@ describe('refunds and manual payments', () => {
     );
     expect(res.status).toBe(200);
     expect(orderRow()).toMatchObject({ status: 'paid', manual_paid_cents: 6000, amount_paid_cents: 10000, payment_method: 'cash' });
+  });
+
+  it('manual payments in instalments: partially paid, then paid', async () => {
+    h.db.tables.co_orders.push(order({ status: 'customer_completed' }));
+    const pay = (amount: number, ref: string) => manualPaymentPOST(
+      post(`/api/orders/${ORDER_ID}/payment`, { payment_method: 'e_transfer', payment_reference: ref, amount_paid_cents: amount }),
+      { params: { id: ORDER_ID } },
+    );
+
+    let res = await pay(3000, 'ET-1');
+    expect(await res.json()).toMatchObject({ status: 'partially_paid', paid_cents: 3000, balance_cents: 7000 });
+    expect(orderRow()).toMatchObject({ status: 'partially_paid', manual_paid_cents: 3000, paid_at: null, invoice_number: null });
+
+    res = await pay(7000, 'ET-2');
+    expect(await res.json()).toMatchObject({ status: 'paid', paid_cents: 10000, balance_cents: 0 });
+    expect(orderRow()).toMatchObject({ status: 'paid', manual_paid_cents: 10000, payment_reference: 'ET-1; ET-2', invoice_number: 'APO-2026-0042' });
+    expect(orderRow().paid_at).toBeTruthy();
+    expect(h.emails).toHaveLength(0); // in-person payments: staff email the invoice themselves
+  });
+
+  it('recording a payment on a $0 order marks it paid', async () => {
+    h.db.tables.co_orders.push(order({ status: 'customer_completed', total_cents: 0 }));
+    const res = await manualPaymentPOST(
+      post(`/api/orders/${ORDER_ID}/payment`, { payment_method: 'other', payment_reference: 'Waived', amount_paid_cents: 0 }),
+      { params: { id: ORDER_ID } },
+    );
+    expect(res.status).toBe(200);
+    expect(orderRow().status).toBe('paid');
   });
 });

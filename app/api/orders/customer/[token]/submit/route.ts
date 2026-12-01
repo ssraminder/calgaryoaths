@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
+import { recomputeOrderPayments } from '@/lib/payments/payment-requests';
 import { validateHandoff } from '@/lib/orders/handoff-token';
 import { customerSubmitSchema } from '@/lib/orders/schema';
 import { buildSignedTermsPdf } from '@/lib/orders/signed-terms-pdf';
@@ -83,6 +84,8 @@ export async function POST(req: NextRequest, ctx: { params: { token: string } })
     console.error('Customer submit update error', updErr);
     return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
   }
+  // If the customer prepaid, the order goes straight to paid / partially paid.
+  await recomputeOrderPayments(order.id);
 
   // Generate signed-terms PDF, store it, and email it to the customer.
   // Failures here must NOT fail the submission — log and continue.

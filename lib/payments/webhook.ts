@@ -134,7 +134,7 @@ export async function handlePaymentRequestRefund(charge: Stripe.Charge): Promise
       summary: `${fullRefund ? 'Full' : 'Partial'} refund of ${formatCents(charge.amount_refunded)} on an online payment`,
       changes: { payment_request_id: request.id, stripe_payment_intent_id: piId },
     });
-    await recomputeOrderPayments(request.order_id, { revert: true });
+    await recomputeOrderPayments(request.order_id);
   }
 
   await sendEmail({

@@ -15,8 +15,9 @@ interface Props {
 }
 
 /**
- * Card payments for an order: send a Stripe payment link, attach a payment taken
- * before the order existed, and confirm the order paid once payments cover it.
+ * Card payments for an order: send a Stripe payment link, or attach a payment
+ * taken before the order existed. The order's status (paid / partially paid)
+ * updates on its own as payments come in.
  */
 export default function OrderOnlinePayments({ order, onChanged }: Props) {
   const [rows, setRows] = useState<PaymentRequestRow[]>([]);
@@ -39,8 +40,6 @@ export default function OrderOnlinePayments({ order, onChanged }: Props) {
   const paid = order.amount_paid_cents ?? 0;
   const balance = Math.max(0, order.total_cents - paid);
   const isPaid = order.status === 'paid' || order.status === 'completed';
-  const covered = order.total_cents > 0 && balance === 0;
-  const canConfirmPaid = covered && !isPaid && order.status !== 'cancelled' && rows.some((r) => r.status === 'paid');
 
   async function action(id: string, path: 'send' | 'cancel', confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -54,22 +53,6 @@ export default function OrderOnlinePayments({ order, onChanged }: Props) {
       await load();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Request failed');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function confirmPaid() {
-    setBusy('settle');
-    setNotice(null);
-    try {
-      const res = await fetch(`/api/orders/${order.id}/settle-payments`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Failed to mark paid');
-      setNotice(data.invoice_sent ? 'Order marked paid. Invoice emailed to the customer.' : 'Order marked paid.');
-      await onChanged();
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to mark paid');
     } finally {
       setBusy(null);
     }
@@ -118,20 +101,6 @@ export default function OrderOnlinePayments({ order, onChanged }: Props) {
         <div><div className="text-xs text-gray-500">Paid so far</div><div className="font-medium text-green-700">{formatCents(paid)}</div></div>
         <div><div className="text-xs text-gray-500">Balance</div><div className={`font-medium ${balance > 0 ? 'text-amber-700' : 'text-gray-900'}`}>{formatCents(balance)}</div></div>
       </div>
-
-      {canConfirmPaid && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          <span>Payments cover this order. Mark it paid and email the invoice?</span>
-          <button
-            type="button"
-            onClick={confirmPaid}
-            disabled={busy !== null}
-            className="rounded-md bg-green-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-800 disabled:opacity-50"
-          >
-            {busy === 'settle' ? 'Saving…' : 'Mark paid & send invoice'}
-          </button>
-        </div>
-      )}
 
       {notice && <p className="rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-800">{notice}</p>}
 
@@ -200,7 +169,11 @@ export default function OrderOnlinePayments({ order, onChanged }: Props) {
         order={{ id: order.id, order_number: order.order_number, customer_email: order.customer_email }}
         onAttached={async (res) => {
           setAttachOpen(false);
-          setNotice(res.invoice_sent ? 'Payment attached. The order is paid and the invoice was emailed.' : 'Payment attached.');
+          setNotice(res.invoice_sent
+            ? 'Payment attached. The order is paid in full and the invoice was emailed.'
+            : res.order_status === 'partially_paid'
+              ? 'Payment attached. The order is partially paid.'
+              : 'Payment attached.');
           await load();
           await onChanged();
         }}
