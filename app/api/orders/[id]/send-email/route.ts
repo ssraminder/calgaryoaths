@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { verifyStaff } from '@/lib/orders/auth';
-import { buildInvoicePdf } from '@/lib/orders/invoice-pdf';
+import { buildOrderInvoicePdf } from '@/lib/orders/invoice-data';
 import { buildSignedTermsPdf } from '@/lib/orders/signed-terms-pdf';
 import { sendEmail } from '@/lib/email';
 import { recordOrderEmail, normalizeMessageId } from '@/lib/orders/email-log';
-import type { TaxRateRow } from '@/lib/orders/pricing';
 
 const ORDERS_BUCKET = 'orders';
 
@@ -35,28 +34,11 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
     return NextResponse.json({ error: 'Order has no customer email on file' }, { status: 400 });
   }
 
-  const { data: items } = await supabaseAdmin
-    .from('co_order_items')
-    .select('*')
-    .eq('order_id', id)
-    .order('position', { ascending: true });
-
-  // Tax rate for invoice tax breakdown
-  let taxRate: TaxRateRow | null = null;
-  if (order.tax_province_code) {
-    const { data: rate } = await supabaseAdmin
-      .from('co_tax_rates')
-      .select('province_code, province_name, gst_rate, pst_rate, hst_rate, total_rate')
-      .eq('province_code', order.tax_province_code)
-      .maybeSingle();
-    if (rate) taxRate = rate as TaxRateRow;
-  }
-
-  // Generate invoice PDF (only if requested)
+  // Generate invoice PDF (only if requested) — lists every payment on the order
   let invoicePdfBytes: Uint8Array | null = null;
   if (includeInvoice) {
     try {
-      invoicePdfBytes = await buildInvoicePdf({ order, items: items || [], taxRate });
+      invoicePdfBytes = (await buildOrderInvoicePdf(order)).bytes;
     } catch (err) {
       console.error('Invoice PDF generation failed', err);
       return NextResponse.json({ error: 'Failed to generate invoice PDF' }, { status: 500 });

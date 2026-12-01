@@ -49,13 +49,22 @@ function wrapText(text: string, font: { widthOfTextAtSize: (s: string, size: num
   return lines;
 }
 
+export interface InvoicePayment {
+  label: string;
+  reference: string | null;
+  paidAt: string | null;
+  amountCents: number;
+}
+
 interface BuildInvoicePdfArgs {
   order: Order;
   items: OrderItem[];
   taxRate: TaxRateRow | null;
+  /** Individual payments to list. Omit to fall back to the order's single payment fields. */
+  payments?: InvoicePayment[];
 }
 
-export async function buildInvoicePdf({ order, items, taxRate }: BuildInvoicePdfArgs): Promise<Uint8Array> {
+export async function buildInvoicePdf({ order, items, taxRate, payments }: BuildInvoicePdfArgs): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -231,23 +240,47 @@ export async function buildInvoicePdf({ order, items, taxRate }: BuildInvoicePdf
   drawSummaryRow('Total', formatCents(order.total_cents), { bold: true, size: 12 });
 
   // Payment status
-  if (order.payment_method) {
+  const paymentList: InvoicePayment[] = payments ?? (order.payment_method
+    ? [{
+        label: order.payment_method.replace('_', ' '),
+        reference: order.payment_reference,
+        paidAt: order.paid_at,
+        amountCents: order.amount_paid_cents ?? order.total_cents,
+      }]
+    : []);
+  if (paymentList.length > 0) {
+    const paidTotal = paymentList.reduce((sum, p) => sum + p.amountCents, 0);
+    // Orders marked paid by staff count as settled even if recorded for less than the total.
+    const settled = order.status === 'paid' || order.status === 'completed' || paidTotal >= order.total_cents;
+    const balance = Math.max(0, order.total_cents - paidTotal);
+
+    for (const p of paymentList) {
+      const when = p.paidAt ? ` on ${new Date(p.paidAt).toLocaleDateString('en-CA')}` : '';
+      const ref = p.reference ? ` (ref: ${p.reference})` : '';
+      drawSummaryRow(sanitize(`Paid - ${p.label}${ref}${when}`).slice(0, 60), `-${formatCents(p.amountCents)}`);
+    }
+    if (!settled) drawSummaryRow('Balance due', formatCents(balance), { bold: true, size: 11 });
+
     y -= 6;
     ensureSpace(40);
+    const ok = settled;
     page.drawRectangle({
       x: MARGIN_X,
       y: y - 28,
       width: writableWidth,
       height: 28,
-      color: rgb(0.92, 0.97, 0.92),
-      borderColor: rgb(0.7, 0.85, 0.7),
+      color: ok ? rgb(0.92, 0.97, 0.92) : rgb(0.99, 0.95, 0.88),
+      borderColor: ok ? rgb(0.7, 0.85, 0.7) : rgb(0.9, 0.75, 0.45),
       borderWidth: 0.5,
     });
-    const paidLabel = 'Paid in full';
-    const detail = `${order.payment_method.replace('_', ' ')}${order.payment_reference ? ` (ref: ${order.payment_reference})` : ''}${order.paid_at ? ` on ${new Date(order.paid_at).toLocaleString()}` : ''}.`;
-    page.drawText(sanitize(paidLabel), { x: MARGIN_X + 10, y: y - 18, size: 10, font: bold, color: rgb(0.15, 0.45, 0.2) });
-    const labelW = bold.widthOfTextAtSize(paidLabel, 10);
-    page.drawText(sanitize(` - ${detail}`), { x: MARGIN_X + 10 + labelW, y: y - 18, size: 10, font, color: rgb(0.15, 0.3, 0.15) });
+    const statusLabel = ok ? 'PAID' : 'Partially paid';
+    const detail = ok
+      ? `${formatCents(paidTotal)} received${paymentList.length > 1 ? ` in ${paymentList.length} payments` : ''}.`
+      : `${formatCents(paidTotal)} received, ${formatCents(balance)} outstanding.`;
+    const color = ok ? rgb(0.15, 0.45, 0.2) : rgb(0.6, 0.35, 0.05);
+    page.drawText(sanitize(statusLabel), { x: MARGIN_X + 10, y: y - 18, size: 10, font: bold, color });
+    const labelW = bold.widthOfTextAtSize(statusLabel, 10);
+    page.drawText(sanitize(` - ${detail}`), { x: MARGIN_X + 10 + labelW, y: y - 18, size: 10, font, color });
     y -= 36;
   }
 

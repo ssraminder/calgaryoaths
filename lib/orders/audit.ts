@@ -1,7 +1,8 @@
 import { supabaseAdmin } from '@/lib/supabase-server';
 
 export interface AuditActor {
-  id: string;
+  /** null for system actions (e.g. a Stripe webhook). */
+  id: string | null;
   email?: string | null;
   fullName?: string | null;
   role?: string | null;

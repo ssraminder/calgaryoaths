@@ -168,7 +168,16 @@ export default function InvoicePrintView({ order, items, autoPrint }: Props) {
         {order.payment_method && (
           <section className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm">
             <p>
-              <strong>Paid in full</strong> — {order.payment_method.replace('_', ' ')}
+              <strong>
+                {(order.amount_paid_cents ?? order.total_cents) >= order.total_cents || order.status === 'paid' || order.status === 'completed'
+                  ? 'Paid in full'
+                  : `Paid ${formatCents(order.amount_paid_cents ?? 0)} — balance ${formatCents(order.total_cents - (order.amount_paid_cents ?? 0))}`}
+              </strong>{' '}
+              — {order.payment_method === 'stripe'
+                ? 'card (online)'
+                : (order.manual_paid_cents ?? 0) > 0 && (order.amount_paid_cents ?? 0) > (order.manual_paid_cents ?? 0)
+                  ? `${order.payment_method.replace('_', ' ')} + card (online)`
+                  : order.payment_method.replace('_', ' ')}
               {order.payment_reference ? ` (ref: ${order.payment_reference})` : ''}
               {order.paid_at ? ` on ${new Date(order.paid_at).toLocaleString()}` : ''}.
             </p>

@@ -5,6 +5,8 @@ export type OrderEmailKind =
   | 'invoice_terms'
   | 'cancellation_customer'
   | 'cancellation_partner'
+  | 'payment_link'
+  | 'payment_receipt'
   | 'other';
 
 interface RecordArgs {

@@ -3,18 +3,20 @@
 import { useState } from 'react';
 import { formatCents } from '@/lib/orders/pricing';
 import { DecimalInput } from './NumericInput';
-import type { PaymentMethod } from '@/lib/orders/types';
+import type { ManualPaymentMethod, PaymentMethod } from '@/lib/orders/types';
 
 interface Props {
   totalCents: number;
+  /** Already received online (Stripe); the amount to record defaults to what's left. */
+  paidOnlineCents?: number;
   initialMethod?: PaymentMethod | null;
   initialReference?: string | null;
   initialAmountCents?: number | null;
-  onRecord: (data: { payment_method: PaymentMethod; payment_reference: string | null; amount_paid_cents: number }) => Promise<void>;
+  onRecord: (data: { payment_method: ManualPaymentMethod; payment_reference: string | null; amount_paid_cents: number }) => Promise<void>;
   disabled?: boolean;
 }
 
-const METHODS: Array<{ value: PaymentMethod; label: string }> = [
+const METHODS: Array<{ value: ManualPaymentMethod; label: string }> = [
   { value: 'cash', label: 'Cash' },
   { value: 'e_transfer', label: 'E-Transfer' },
   { value: 'debit', label: 'Debit' },
@@ -25,15 +27,18 @@ const METHODS: Array<{ value: PaymentMethod; label: string }> = [
 
 export default function PaymentSection({
   totalCents,
+  paidOnlineCents = 0,
   initialMethod,
   initialReference,
   initialAmountCents,
   onRecord,
   disabled,
 }: Props) {
-  const [method, setMethod] = useState<PaymentMethod>(initialMethod || 'cash');
-  const [reference, setReference] = useState(initialReference || '');
-  const [amountCents, setAmountCents] = useState<number>(initialAmountCents ?? totalCents);
+  const isManual = initialMethod && initialMethod !== 'stripe';
+  const balanceCents = Math.max(0, totalCents - paidOnlineCents);
+  const [method, setMethod] = useState<ManualPaymentMethod>(isManual ? (initialMethod as ManualPaymentMethod) : 'cash');
+  const [reference, setReference] = useState(isManual ? initialReference || '' : '');
+  const [amountCents, setAmountCents] = useState<number>((isManual ? initialAmountCents : null) ?? balanceCents);
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -53,9 +58,14 @@ export default function PaymentSection({
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="rounded-md bg-gray-50 px-4 py-3 flex items-center justify-between">
-        <span className="text-sm text-gray-600">Total due</span>
-        <span className="text-lg font-semibold text-gray-900">{formatCents(totalCents)}</span>
+        <span className="text-sm text-gray-600">{paidOnlineCents > 0 ? 'Balance due' : 'Total due'}</span>
+        <span className="text-lg font-semibold text-gray-900">{formatCents(balanceCents)}</span>
       </div>
+      {paidOnlineCents > 0 && (
+        <p className="text-xs text-gray-500">
+          {formatCents(paidOnlineCents)} of {formatCents(totalCents)} already paid online. Record what the customer pays now.
+        </p>
+      )}
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-700">Payment method</label>
         <div className="grid grid-cols-3 gap-2">

@@ -8,6 +8,7 @@ import { sendEmail } from '@/lib/email';
 import { sendPushToCommissioner } from '@/lib/push';
 import { calendarLinksHtml, locationHtml } from '@/lib/calendar';
 import crypto from 'crypto';
+import { handlePaymentRequestCheckoutCompleted, handlePaymentRequestRefund } from '@/lib/payments/webhook';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2026-03-25.dahlia',
@@ -31,6 +32,18 @@ export async function POST(req: NextRequest) {
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    // Staff-sent payment links (co_payment_requests) — separate from bookings.
+    if (session.metadata?.paymentRequestId) {
+      try {
+        await handlePaymentRequestCheckoutCompleted(session);
+      } catch (err) {
+        console.error('Payment link webhook error:', err);
+        return NextResponse.json({ error: 'Payment link processing failed' }, { status: 500 });
+      }
+      return NextResponse.json({ received: true });
+    }
+
     const bookingId = session.metadata?.bookingId;
 
     if (bookingId) {
@@ -388,6 +401,10 @@ export async function POST(req: NextRequest) {
   if (event.type === 'charge.refunded') {
     const charge = event.data.object as Stripe.Charge;
     const paymentIntentId = charge.payment_intent as string;
+
+    if (await handlePaymentRequestRefund(charge)) {
+      return NextResponse.json({ received: true });
+    }
 
     if (paymentIntentId) {
       const { data: booking } = await supabaseAdmin
