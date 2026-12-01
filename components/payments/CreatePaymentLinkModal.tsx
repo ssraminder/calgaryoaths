@@ -143,7 +143,8 @@ export default function CreatePaymentLinkModal({ open, onClose, onCreated, order
           <form onSubmit={submit} className="space-y-3 px-4 py-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">Amount (CAD, tax included)</label>
-              <DecimalInput cents={amountCents} onChange={setAmountCents} />
+              {/* Empty (placeholder) rather than "0.00" when there's no amount, so typing just works */}
+              <DecimalInput cents={amountCents || null} onChange={setAmountCents} placeholder="0.00" />
               {order && order.balance_cents > 0 && (
                 <p className="mt-1 text-xs text-gray-500">Balance owing on this order: {formatCents(order.balance_cents)}</p>
               )}
