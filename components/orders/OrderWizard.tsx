@@ -8,6 +8,7 @@ import ApostilleServiceFields, { apostileInitialFromOrder } from './ApostilleSer
 import NotarizationServiceFields, { notarizationInitialFromOrder } from './NotarizationServiceFields';
 import IdPhotosSection from './IdPhotosSection';
 import PaymentSection from './PaymentSection';
+import OrderOnlinePayments from '@/components/payments/OrderOnlinePayments';
 import HandoffModal from './HandoffModal';
 import OrderRealtime from './OrderRealtime';
 import TaxProvinceSelect from './TaxProvinceSelect';
@@ -17,7 +18,7 @@ import OrderEmailsLog from './OrderEmailsLog';
 import SendEmailModal from './SendEmailModal';
 import ShippingRatesModal from './ShippingRatesModal';
 import { computeTotals, formatCents, type TaxRateRow } from '@/lib/orders/pricing';
-import type { Order, OrderItem, OrderIdPhoto, PaymentMethod } from '@/lib/orders/types';
+import type { Order, OrderItem, OrderIdPhoto, ManualPaymentMethod } from '@/lib/orders/types';
 
 interface Props {
   order: Order;
@@ -25,6 +26,27 @@ interface Props {
   idPhotos: OrderIdPhoto[];
   /** Where invoice/print page lives (staff portal-aware) */
   basePath: '/vendor/orders' | '/admin/orders' | '/tablet/orders';
+}
+
+/**
+ * Build the customer portion of a PATCH payload from form values.
+ * Identity fields (name/email/phone) are schema-validated as non-empty, so we
+ * only send them when filled — sending '' would fail validation. Address and
+ * notes are nullable, so empty becomes null.
+ */
+function customerPayload(v: CustomerFormValues): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (v.customer_name.trim()) out.customer_name = v.customer_name.trim();
+  if (v.customer_email.trim()) out.customer_email = v.customer_email.trim();
+  if (v.customer_phone.trim()) out.customer_phone = v.customer_phone.trim();
+  out.customer_address_street = v.customer_address_street || null;
+  out.customer_address_unit = v.customer_address_unit || null;
+  out.customer_address_city = v.customer_address_city || null;
+  out.customer_address_province = v.customer_address_province || null;
+  out.customer_address_postal = v.customer_address_postal || null;
+  out.customer_address_country = v.customer_address_country || null;
+  out.customer_notes = v.customer_notes || null;
+  return out;
 }
 
 const STATUS_LABELS: Record<Order['status'], { label: string; tone: string }> = {
@@ -141,6 +163,7 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
           notes: it.notes,
         })),
         tax_province_code: taxProvinceCode,
+        ...customerPayload(customerEdits),
       };
       if (order.order_type === 'apostille') {
         Object.assign(payload, {
@@ -198,7 +221,11 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
     window.location.href = `/orders/c/${data.token}?return=${ret}`;
   }
 
-  async function recordPayment(payload: { payment_method: PaymentMethod; payment_reference: string | null; amount_paid_cents: number }) {
+  async function recordPayment(payload: { payment_method: ManualPaymentMethod; payment_reference: string | null; amount_paid_cents: number }) {
+    if (missingContact.length > 0) {
+      alert(`Add the customer's ${missingContact.join(', ')} before recording payment. Use "Edit order" to add it.`);
+      return;
+    }
     const res = await fetch(`/api/orders/${order.id}/payment`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -270,16 +297,7 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
         tax_province_code: taxProvinceCode,
         discount_cents: editDiscountCents || 0,
         discount_reason: editDiscountReason || null,
-        customer_name: customerEdits.customer_name,
-        customer_email: customerEdits.customer_email,
-        customer_phone: customerEdits.customer_phone,
-        customer_address_street: customerEdits.customer_address_street || null,
-        customer_address_unit: customerEdits.customer_address_unit || null,
-        customer_address_city: customerEdits.customer_address_city || null,
-        customer_address_province: customerEdits.customer_address_province || null,
-        customer_address_postal: customerEdits.customer_address_postal || null,
-        customer_address_country: customerEdits.customer_address_country || null,
-        customer_notes: customerEdits.customer_notes || null,
+        ...customerPayload(customerEdits),
       };
       if (order.order_type === 'apostille') {
         Object.assign(payload, {
@@ -345,6 +363,15 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
       setSaving(false);
     }
   }
+
+  // Customer name, email, and phone are required before payment can be recorded.
+  const missingContact = useMemo(() => {
+    const missing: string[] = [];
+    if (!order.customer_name?.trim()) missing.push('name');
+    if (!order.customer_email?.trim() || !/\S+@\S+\.\S+/.test(order.customer_email)) missing.push('email');
+    if (!order.customer_phone?.trim()) missing.push('phone');
+    return missing;
+  }, [order.customer_name, order.customer_email, order.customer_phone]);
 
   const idPhotosRequired = order.order_type === 'notarization';
 
@@ -498,6 +525,14 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
       {/* Setup stage */}
       {showSetup && (
         <section className="rounded-lg border border-gray-200 bg-white p-4 md:p-5 space-y-5">
+          <div className="rounded-md border border-gray-200 bg-gray-50/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
+              <h2 className="text-sm font-semibold text-gray-700">Customer information</h2>
+              <span className="text-xs text-gray-500">For phone / in-person orders — or hand off to the customer to collect</span>
+            </div>
+            <CustomerInfoForm initial={customerEdits} onChange={setCustomerEdits} />
+          </div>
+
           <h2 className="text-sm font-semibold text-gray-700">Service details</h2>
           {order.order_type === 'apostille' ? (
             <ApostilleServiceFields values={apostilleFields} onChange={setApostilleFields} />
@@ -612,21 +647,36 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
         </>
       )}
 
+      {/* Card payments via Stripe links — any time until cancelled (supports paying before the order is set up) */}
+      {!isCancelled && <OrderOnlinePayments order={order} onChanged={reload} />}
+
       {/* Payment recording — only before the order is paid */}
       {showFinalize && (
         <section className="rounded-lg border border-gray-200 bg-white p-4 md:p-5 space-y-3">
           <h2 className="text-sm font-semibold text-gray-700">Payment</h2>
+          {missingContact.length > 0 && (
+            <div className="flex items-start gap-2 rounded-md bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>
+                Customer {missingContact.join(', ')} {missingContact.length === 1 ? 'is' : 'are'} required before payment.
+                Use <span className="font-semibold">Edit order</span> above to add {missingContact.length === 1 ? 'it' : 'them'}.
+              </span>
+            </div>
+          )}
           {idPhotosRequired && photos.length === 0 && (
             <div className="rounded-md bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
               Reminder: capture ID photos for this notarization. You can record payment now and upload them after.
             </div>
           )}
           <PaymentSection
+            key={`${order.amount_paid_cents ?? 0}-${order.total_cents}`}
             totalCents={order.total_cents}
+            paidOnlineCents={Math.max(0, (order.amount_paid_cents ?? 0) - (order.manual_paid_cents ?? 0))}
             initialMethod={order.payment_method}
             initialReference={order.payment_reference}
             initialAmountCents={order.amount_paid_cents}
             onRecord={recordPayment}
+            disabled={missingContact.length > 0}
           />
         </section>
       )}

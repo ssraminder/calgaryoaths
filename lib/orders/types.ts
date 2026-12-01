@@ -15,7 +15,10 @@ export type AuthenticationType = 'apostille' | 'authentication_legalization' | '
 export type DeliveryMethod = 'pickup' | 'courier';
 export type DeliveryMode = 'in_office' | 'mobile' | 'virtual';
 
-export type PaymentMethod = 'cash' | 'e_transfer' | 'debit' | 'credit' | 'cheque' | 'other';
+export type PaymentMethod = 'cash' | 'e_transfer' | 'debit' | 'credit' | 'cheque' | 'other' | 'stripe';
+
+/** Methods staff can record by hand ('stripe' is only ever set from online payments). */
+export type ManualPaymentMethod = Exclude<PaymentMethod, 'stripe'>;
 
 export interface OrderItem {
   id?: string;
@@ -100,7 +103,10 @@ export interface Order {
   // Payment
   payment_method: PaymentMethod | null;
   payment_reference: string | null;
+  /** Total received: manual payment + attached Stripe payments (net of refunds). */
   amount_paid_cents: number | null;
+  /** The portion recorded by hand (cash, e-transfer, ...). */
+  manual_paid_cents?: number | null;
   paid_at: string | null;
   paid_recorded_by: string | null;
 

@@ -29,7 +29,7 @@ function parseFilter(expr: string): Pred {
     const preds = inner.map(parseFilter);
     return (r) => preds.every((p) => p(r));
   }
-  const m = expr.match(/^([a-z_]+)\.(eq|neq|gt|gte|lt|lte|in|is)\.(.*)$/);
+  const m = expr.match(/^([a-z_]+)\.(eq|neq|gt|gte|lt|lte|in|is|ilike)\.(.*)$/);
   if (!m) throw new Error(`fake-supabase: unsupported filter ${expr}`);
   const [, col, op, val] = m;
   switch (op) {
@@ -41,6 +41,7 @@ function parseFilter(expr: string): Pred {
     case 'lte': return (r) => cmp(r[col], val) <= 0;
     case 'in': { const list = parseList(val); return (r) => list.includes(String(r[col])); }
     case 'is': return (r) => (val === 'null' ? r[col] == null : String(r[col]) === val);
+    case 'ilike': { const re = new RegExp(likeToRegex(val).source, 'i'); return (r) => r[col] != null && re.test(String(r[col])); }
   }
   throw new Error('unreachable');
 }
@@ -66,6 +67,7 @@ class Query {
   private returning = false;
   private orderBy: { col: string; asc: boolean } | null = null;
   private columns: string[] | null = null;
+  private limitN: number | null = null;
 
   constructor(private db: FakeSupabase, private table: string) {}
 
@@ -86,6 +88,13 @@ class Query {
     return this;
   }
   in(col: string, vs: any[]) { this.preds.push((r) => vs.includes(r[col])); return this; }
+  is(col: string, v: any) { this.preds.push((r) => (v === null ? r[col] == null : r[col] === v)); return this; }
+  ilike(col: string, pattern: string) {
+    const re = new RegExp(likeToRegex(pattern).source, 'i');
+    this.preds.push((r) => r[col] != null && re.test(String(r[col])));
+    return this;
+  }
+  limit(n: number) { this.limitN = n; return this; }
   gt(col: string, v: any) { this.preds.push((r) => cmp(r[col], v) > 0); return this; }
   gte(col: string, v: any) { this.preds.push((r) => cmp(r[col], v) >= 0); return this; }
   lt(col: string, v: any) { this.preds.push((r) => cmp(r[col], v) < 0); return this; }
@@ -125,9 +134,12 @@ class Query {
         const { col, asc } = this.orderBy;
         result.sort((a, b) => (asc ? 1 : -1) * cmp(a[col], b[col]));
       }
+      if (this.limitN != null) result = result.slice(0, this.limitN);
     } else if (this.op === 'update') {
-      for (const r of rows.filter(match)) Object.assign(r, structuredClone(this.payload));
-      result = rows.filter(match).map((r) => structuredClone(r));
+      // Like PostgREST: return the rows that matched before the update, as updated.
+      const hit = rows.filter(match);
+      for (const r of hit) Object.assign(r, structuredClone(this.payload));
+      result = hit.map((r) => structuredClone(r));
     } else if (this.op === 'delete') {
       const keep = rows.filter((r) => !match(r));
       result = rows.filter(match);

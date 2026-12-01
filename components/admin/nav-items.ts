@@ -10,6 +10,7 @@ import {
   BarChart3,
   Settings,
   FileText,
+  CreditCard,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -25,6 +26,7 @@ export const adminNavItems: AdminNavItem[] = [
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, primaryMobile: true },
   { label: 'Bookings', href: '/admin/bookings', icon: CalendarCheck, primaryMobile: true },
   { label: 'Orders', href: '/admin/orders', icon: FileText, primaryMobile: true },
+  { label: 'Payments', href: '/admin/payments', icon: CreditCard },
   { label: 'Reviews', href: '/admin/reviews', icon: ClipboardCheck },
   { label: 'Vendors', href: '/admin/vendors', icon: Users, primaryMobile: true },
   { label: 'Services', href: '/admin/services', icon: Wrench },

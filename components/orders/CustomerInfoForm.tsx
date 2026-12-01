@@ -21,10 +21,10 @@ interface Props {
   large?: boolean;
 }
 
-const FIELDS: Array<{ key: keyof CustomerFormValues; label: string; type?: string; placeholder?: string; full?: boolean }> = [
-  { key: 'customer_name', label: 'Full legal name (as on ID)', placeholder: 'First Middle Last', full: true },
-  { key: 'customer_email', label: 'Email', type: 'email', placeholder: 'you@example.com' },
-  { key: 'customer_phone', label: 'Phone', type: 'tel', placeholder: '(587) 555-0100' },
+const FIELDS: Array<{ key: keyof CustomerFormValues; label: string; type?: string; placeholder?: string; full?: boolean; required?: boolean }> = [
+  { key: 'customer_name', label: 'Full legal name (as on ID)', placeholder: 'First Middle Last', full: true, required: true },
+  { key: 'customer_email', label: 'Email', type: 'email', placeholder: 'you@example.com', required: true },
+  { key: 'customer_phone', label: 'Phone', type: 'tel', placeholder: '(587) 555-0100', required: true },
 ];
 
 const ADDRESS_FIELDS: Array<{ key: keyof CustomerFormValues; label: string; full?: boolean; placeholder?: string }> = [
@@ -68,7 +68,9 @@ export default function CustomerInfoForm({ initial, onChange, large }: Props) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {FIELDS.map((f) => (
             <div key={f.key} className={f.full ? 'md:col-span-2' : ''}>
-              <label className={labelClass}>{f.label}</label>
+              <label className={labelClass}>
+                {f.label}{f.required && <span className="text-red-500"> *</span>}
+              </label>
               <input
                 type={f.type || 'text'}
                 value={values[f.key] || ''}
@@ -76,6 +78,7 @@ export default function CustomerInfoForm({ initial, onChange, large }: Props) {
                 placeholder={f.placeholder}
                 className={inputClass}
                 autoComplete={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'on'}
+                required={f.required}
               />
             </div>
           ))}
