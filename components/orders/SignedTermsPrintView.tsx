@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import type { Order } from '@/lib/orders/types';
+import { formatDate, formatDateTime } from '@/lib/orders/dates';
 
 interface TermsRecord {
   id: string;
@@ -94,7 +95,7 @@ export default function SignedTermsPrintView({ order, terms, autoPrint }: Props)
             <p className="font-medium">{serviceLabel}</p>
             <p className="text-xs text-gray-500 mt-1">Order #: {order.order_number}</p>
             <p className="text-xs text-gray-500">
-              Date: {new Date(order.order_date || order.created_at).toLocaleDateString()}
+              Date: {formatDate(order.order_date || order.created_at)}
             </p>
           </div>
         </section>
@@ -108,7 +109,7 @@ export default function SignedTermsPrintView({ order, terms, autoPrint }: Props)
           {order.signature_url ? (
             <div>
               <p className="text-xs text-gray-500 mb-1">
-                Signature ({order.signed_at ? new Date(order.signed_at).toLocaleString() : '—'})
+                Signature ({formatDateTime(order.signed_at)})
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={order.signature_url} alt="Customer signature" className="h-24" />
@@ -119,7 +120,7 @@ export default function SignedTermsPrintView({ order, terms, autoPrint }: Props)
           <div className="text-xs text-gray-600 space-y-0.5">
             <p>
               Customer accepted terms and conditions (v{terms.version}) on{' '}
-              {order.terms_accepted_at ? new Date(order.terms_accepted_at).toLocaleString() : '—'}.
+              {formatDateTime(order.terms_accepted_at)}.
             </p>
             {order.signed_ip && <p>Signed from IP: {order.signed_ip}</p>}
             {order.signed_user_agent && <p className="break-words">User agent: {order.signed_user_agent}</p>}

@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type { Order, OrderItem } from './types';
 import { computeTaxBreakdown, lineTotalCents, formatCents, type TaxRateRow } from './pricing';
+import { formatDate } from './dates';
 
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
@@ -139,7 +140,7 @@ export async function buildInvoicePdf({ order, items, taxRate, payments }: Build
   drawText(invNum, PAGE_WIDTH - MARGIN_X - font.widthOfTextAtSize(invNum, 10), { size: 10, color: rgb(0.2, 0.2, 0.2) });
   nextLine(9, 2);
   drawText('(587) 600-0746 . info@calgaryoaths.com', MARGIN_X, { size: 8, color: rgb(0.5, 0.5, 0.5) });
-  const dateStr = new Date(order.invoice_generated_at || order.created_at).toLocaleDateString();
+  const dateStr = formatDate(order.invoice_generated_at || order.created_at);
   drawText(dateStr, PAGE_WIDTH - MARGIN_X - font.widthOfTextAtSize(dateStr, 9), { size: 9, color: rgb(0.4, 0.4, 0.4) });
   nextLine(8, 12);
   drawDivider(rgb(0.6, 0.6, 0.6), 1);
@@ -174,7 +175,7 @@ export async function buildInvoicePdf({ order, items, taxRate, payments }: Build
       drawParagraph(`Destination: ${order.destination_country}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 1, maxWidth: colWidth, x: col2X });
     }
     drawParagraph(`Order #: ${order.order_number}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 1, maxWidth: colWidth, x: col2X });
-    drawParagraph(`Date: ${new Date(order.order_date || order.created_at).toLocaleDateString()}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 0, maxWidth: colWidth, x: col2X });
+    drawParagraph(`Date: ${formatDate(order.order_date || order.created_at)}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 0, maxWidth: colWidth, x: col2X });
     return y;
   })();
 
@@ -255,7 +256,7 @@ export async function buildInvoicePdf({ order, items, taxRate, payments }: Build
     const balance = Math.max(0, order.total_cents - paidTotal);
 
     for (const p of paymentList) {
-      const when = p.paidAt ? ` on ${new Date(p.paidAt).toLocaleDateString('en-CA')}` : '';
+      const when = p.paidAt ? ` on ${formatDate(p.paidAt)}` : '';
       const ref = p.reference ? ` (ref: ${p.reference})` : '';
       drawSummaryRow(sanitize(`Paid - ${p.label}${ref}${when}`).slice(0, 60), `-${formatCents(p.amountCents)}`);
     }

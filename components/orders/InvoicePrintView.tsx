@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { formatCents, lineTotalCents, computeTaxBreakdown, type TaxRateRow } from '@/lib/orders/pricing';
 import type { Order, OrderItem } from '@/lib/orders/types';
+import { formatDate, formatDateTime } from '@/lib/orders/dates';
 
 interface Props {
   order: Order;
@@ -67,7 +68,7 @@ export default function InvoicePrintView({ order, items, autoPrint }: Props) {
           <div className="text-right">
             <h2 className="text-xl font-semibold">INVOICE</h2>
             <p className="text-sm text-gray-700">{order.invoice_number || order.order_number}</p>
-            <p className="text-xs text-gray-500">{new Date(order.invoice_generated_at || order.created_at).toLocaleDateString()}</p>
+            <p className="text-xs text-gray-500">{formatDate(order.invoice_generated_at || order.created_at)}</p>
           </div>
         </header>
 
@@ -87,7 +88,7 @@ export default function InvoicePrintView({ order, items, autoPrint }: Props) {
               <p className="text-gray-600">{order.service_role === 'notary' ? 'Notary Public' : 'Commissioner of Oaths'}</p>
             )}
             <p className="text-xs text-gray-500 mt-1">Order #: {order.order_number}</p>
-            <p className="text-xs text-gray-500">Date: {new Date(order.order_date).toLocaleDateString()}</p>
+            <p className="text-xs text-gray-500">Date: {formatDate(order.order_date)}</p>
           </div>
         </section>
 
@@ -179,18 +180,18 @@ export default function InvoicePrintView({ order, items, autoPrint }: Props) {
                   ? `${order.payment_method.replace('_', ' ')} + card (online)`
                   : order.payment_method.replace('_', ' ')}
               {order.payment_reference ? ` (ref: ${order.payment_reference})` : ''}
-              {order.paid_at ? ` on ${new Date(order.paid_at).toLocaleString()}` : ''}.
+              {order.paid_at ? ` on ${formatDateTime(order.paid_at)}` : ''}.
             </p>
           </section>
         )}
 
         {order.signature_url && (
           <section className="border-t border-gray-200 pt-4">
-            <p className="text-xs text-gray-500 mb-1">Customer signature ({order.signed_at ? new Date(order.signed_at).toLocaleString() : ''})</p>
+            <p className="text-xs text-gray-500 mb-1">Customer signature ({order.signed_at ? formatDateTime(order.signed_at) : ''})</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={order.signature_url} alt="Customer signature" className="h-20" />
             <p className="text-xs text-gray-400 mt-1">
-              Customer accepted terms and conditions on {order.terms_accepted_at ? new Date(order.terms_accepted_at).toLocaleString() : '—'}.
+              Customer accepted terms and conditions on {formatDateTime(order.terms_accepted_at)}.
             </p>
           </section>
         )}
