@@ -54,6 +54,7 @@ const STATUS_LABELS: Record<Order['status'], { label: string; tone: string }> = 
   awaiting_customer: { label: 'Awaiting customer', tone: 'bg-amber-100 text-amber-800' },
   customer_completed: { label: 'Customer completed', tone: 'bg-blue-100 text-blue-800' },
   awaiting_payment: { label: 'Awaiting payment', tone: 'bg-amber-100 text-amber-800' },
+  partially_paid: { label: 'Partially paid', tone: 'bg-orange-100 text-orange-800' },
   paid: { label: 'Paid', tone: 'bg-green-100 text-green-800' },
   completed: { label: 'Completed', tone: 'bg-green-100 text-green-800' },
   cancelled: { label: 'Cancelled', tone: 'bg-red-100 text-red-800' },
@@ -377,7 +378,9 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
 
   const statusLabel = STATUS_LABELS[order.status];
   const showSetup = order.status === 'draft' || order.status === 'awaiting_customer';
-  const showFinalize = ['customer_completed', 'awaiting_payment'].includes(order.status);
+  const showFinalize = ['customer_completed', 'awaiting_payment', 'partially_paid'].includes(order.status);
+  // Prepaid orders become paid / partially paid before the customer has signed: still let staff collect the signature.
+  const needsSignature = ['paid', 'partially_paid'].includes(order.status) && !order.terms_accepted_at;
   const showInvoice = order.status === 'paid' || order.status === 'completed';
   const isCancelled = order.status === 'cancelled';
   const canEdit = !isCancelled && !showSetup; // setup section already exposes editing
@@ -564,6 +567,36 @@ export default function OrderWizard({ order: initialOrder, items: initialItems, 
             >
               <Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save draft'}
             </button>
+            <button
+              type="button"
+              onClick={handToThisDevice}
+              disabled={saving || items.length === 0}
+              className="flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy/90 disabled:opacity-50"
+            >
+              <Tablet className="h-4 w-4" /> Hand to customer (this device)
+            </button>
+            <button
+              type="button"
+              onClick={async () => { await saveDraft(); setHandoffOpen(true); }}
+              disabled={saving || items.length === 0}
+              className="flex items-center gap-1.5 rounded-md border border-navy bg-white px-4 py-2 text-sm font-medium text-navy hover:bg-navy/5 disabled:opacity-50"
+            >
+              <Smartphone className="h-4 w-4" /> Send to customer tablet
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Paid (or partly paid) before the customer signed the terms */}
+      {needsSignature && (
+        <section className="rounded-lg border border-blue-200 bg-blue-50 p-4 md:p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-blue-900">Customer signature needed</h2>
+            <p className="text-xs text-blue-800 mt-0.5">
+              This order is {order.status === 'paid' ? 'paid' : 'partially paid'}, but the customer hasn&apos;t completed their details and signed the terms yet.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handToThisDevice}

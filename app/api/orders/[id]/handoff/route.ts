@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
+import { recomputeOrderPayments } from '@/lib/payments/payment-requests';
 import { verifyStaff } from '@/lib/orders/auth';
 import { generateHandoffToken, handoffExpiry } from '@/lib/orders/handoff-token';
 
@@ -27,6 +28,8 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
     console.error('Handoff token error', error);
     return NextResponse.json({ error: 'Failed to create handoff token' }, { status: 500 });
   }
+  // A prepaid order stays paid / partially paid while the customer signs.
+  await recomputeOrderPayments(id);
 
   const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL || '';
   const url = `${origin}/orders/c/${token}`;

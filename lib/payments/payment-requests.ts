@@ -78,32 +78,26 @@ export function summarizeOrderPayments(args: {
   };
 }
 
-/** Statuses where the order is ready to be paid: covered online payments flip it to 'paid' automatically. */
-const AUTO_PAY_STATUSES: OrderStatus[] = ['customer_completed', 'awaiting_payment'];
 /** Statuses that payment changes never touch. */
 const FROZEN_STATUSES: OrderStatus[] = ['completed', 'cancelled'];
+/** Statuses that only exist because of payments; dropping to $0 paid takes the order back to awaiting payment. */
+const PAYMENT_STATUSES: OrderStatus[] = ['paid', 'partially_paid'];
 
 /**
- * Decide the order status after its payments change.
- * - Covered and ready for payment → 'paid'. With `settle` (staff confirming a
- *   prepaid order) any open status may become 'paid'.
- * - Previously 'paid' but no longer covered → 'awaiting_payment', only when
- *   `revert` is set (a refund). Staff can mark an order paid for less than its
- *   total by hand, so a recompute alone must not undo that.
- * - Otherwise unchanged: a prepaid draft keeps going through the normal flow.
+ * The order status follows the money, whatever stage the order is at:
+ * - fully covered → 'paid'
+ * - some money received → 'partially_paid'
+ * - nothing (left) after being paid/partly paid, e.g. a refund → 'awaiting_payment'
+ * Completed and cancelled orders are never changed. An order with no total yet
+ * (no items) keeps its status until items are added.
  */
-export function nextOrderStatus(args: {
-  status: OrderStatus;
-  totalCents: number;
-  paidCents: number;
-  settle?: boolean;
-  revert?: boolean;
-}): OrderStatus {
-  const { status, totalCents, paidCents, settle, revert } = args;
+export function nextOrderStatus(args: { status: OrderStatus; totalCents: number; paidCents: number }): OrderStatus {
+  const { status, totalCents, paidCents } = args;
   if (FROZEN_STATUSES.includes(status)) return status;
-  const covered = totalCents > 0 && paidCents >= totalCents;
-  if (status === 'paid') return covered || !revert ? 'paid' : 'awaiting_payment';
-  if (covered && (AUTO_PAY_STATUSES.includes(status) || settle)) return 'paid';
+  if (totalCents <= 0) return status;
+  if (paidCents >= totalCents) return 'paid';
+  if (paidCents > 0) return 'partially_paid';
+  if (PAYMENT_STATUSES.includes(status)) return 'awaiting_payment';
   return status;
 }
 
@@ -115,13 +109,11 @@ export interface RecomputeResult {
 
 /**
  * Re-derive an order's payment fields from its manual payment plus every Stripe
- * payment attached to it, and move its status when that changes coverage.
+ * payment attached to it, and set its status from that (see nextOrderStatus).
+ * Call after anything that changes what was paid or what is owed.
  * Issues the invoice number the moment the order becomes paid.
  */
-export async function recomputeOrderPayments(
-  orderId: string,
-  opts: { settle?: boolean; revert?: boolean } = {},
-): Promise<RecomputeResult | null> {
+export async function recomputeOrderPayments(orderId: string): Promise<RecomputeResult | null> {
   const { data: order } = await supabaseAdmin
     .from('co_orders')
     .select('id, order_number, status, total_cents, manual_paid_cents, payment_method, payment_reference, paid_at, invoice_number, invoice_generated_at')
@@ -144,8 +136,6 @@ export async function recomputeOrderPayments(
     status: order.status,
     totalCents: order.total_cents,
     paidCents: summary.paidCents,
-    settle: opts.settle,
-    revert: opts.revert,
   });
   const becamePaid = status === 'paid' && order.status !== 'paid';
 
@@ -171,7 +161,8 @@ export async function recomputeOrderPayments(
     update.paid_at = order.paid_at || latestStripe || new Date().toISOString();
     update.invoice_number = order.invoice_number || order.order_number;
     update.invoice_generated_at = order.invoice_generated_at || new Date().toISOString();
-  } else if (status !== 'paid' && order.status === 'paid') {
+  } else if (status !== 'paid' && !FROZEN_STATUSES.includes(status) && order.paid_at) {
+    // paid_at means "paid in full"; clear it when the order isn't (any more).
     update.paid_at = null;
   }
 

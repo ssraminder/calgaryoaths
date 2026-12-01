@@ -5,6 +5,7 @@ export type OrderStatus =
   | 'awaiting_customer'
   | 'customer_completed'
   | 'awaiting_payment'
+  | 'partially_paid'
   | 'paid'
   | 'completed'
   | 'cancelled';

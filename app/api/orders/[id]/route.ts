@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
+import { recomputeOrderPayments } from '@/lib/payments/payment-requests';
+import { sendPaidInvoiceEmail } from '@/lib/payments/emails';
 import { verifyStaff } from '@/lib/orders/auth';
 import { staffSectionSchema, orderItemSchema } from '@/lib/orders/schema';
 import { computeTotals, lineTotalCents } from '@/lib/orders/pricing';
@@ -21,7 +23,7 @@ const customerEditSchema = z.object({
 });
 
 const patchSchema = staffSectionSchema.partial().merge(customerEditSchema).extend({
-  status: z.enum(['draft', 'awaiting_customer', 'customer_completed', 'awaiting_payment', 'paid', 'completed', 'cancelled']).optional(),
+  status: z.enum(['draft', 'awaiting_customer', 'customer_completed', 'awaiting_payment', 'partially_paid', 'paid', 'completed', 'cancelled']).optional(),
   cancelled_reason: z.string().nullable().optional(),
   discount_cents: z.number().int().min(0).nullable().optional(),
   discount_reason: z.string().nullable().optional(),
@@ -141,6 +143,17 @@ export async function PATCH(req: NextRequest, ctx: { params: { id: string } }) {
     if (updErr) {
       console.error('Order update error', updErr);
       return NextResponse.json({ error: 'Failed to update order' }, { status: 500 });
+    }
+    // Totals or status may have changed: the status follows what's been paid vs owed.
+    const payment = await recomputeOrderPayments(id);
+    // A prepaid order that's now fully covered (e.g. its items were just added): issue the paid invoice,
+    // as a payment arriving would. In-person (manual) payments are emailed by staff as before.
+    if (payment?.becamePaid && payment.summary.stripePaidCents > 0) {
+      try {
+        await sendPaidInvoiceEmail(id, { triggeredBy: { id: staff.id, fullName: staff.fullName, email: staff.email } });
+      } catch (err) {
+        console.error('Paid invoice email failed after order edit', err);
+      }
     }
   }
 
