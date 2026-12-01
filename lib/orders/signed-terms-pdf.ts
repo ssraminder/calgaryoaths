@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { formatDate, formatDateTime } from './dates';
 
 interface TermsInfo {
   version: string;
@@ -85,13 +86,11 @@ function wrapText(text: string, font: { widthOfTextAtSize: (s: string, size: num
 }
 
 function fmtDateTime(iso?: string | null): string {
-  if (!iso) return '-';
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
+  return iso ? formatDateTime(iso) : '-';
 }
 
 function fmtDate(iso?: string | null): string {
-  if (!iso) return '-';
-  try { return new Date(iso).toLocaleDateString(); } catch { return iso; }
+  return iso ? formatDate(iso) : '-';
 }
 
 export async function buildSignedTermsPdf({ order, terms, signature }: BuildSignedTermsPdfArgs): Promise<Uint8Array> {

@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-server';
 import { verifyStaff } from '@/lib/orders/auth';
 import { generateOrderNumber } from '@/lib/orders/order-number';
 import { newOrderSchema } from '@/lib/orders/schema';
+import { calgaryToday } from '@/lib/orders/dates';
 
 export async function POST(req: NextRequest) {
   const staff = await verifyStaff(req);
@@ -28,6 +29,8 @@ export async function POST(req: NextRequest) {
     .insert({
       order_type,
       order_number,
+      // Calgary calendar date; the DB default would use the UTC date (tomorrow after 5 PM MST)
+      order_date: calgaryToday(),
       status: 'draft',
       staff_user_id: staff.id,
     })
