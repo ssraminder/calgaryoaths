@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarCheck, Clock, AlertTriangle, Link as LinkIcon, Copy, Check } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function VendorDashboard() {
                   <StatusBadge status={b.status} />
                 </div>
                 <p className="mt-2 text-xs text-gray-400">
-                  {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+                  {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                 </p>
               </div>
             ))}
@@ -119,7 +120,7 @@ export default function VendorDashboard() {
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{b.name}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{b.service_name}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
-                      {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+                      {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm"><StatusBadge status={b.status} /></td>
                   </tr>

@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { sendEmail } from '@/lib/email';
 import { formatCents } from '@/lib/orders/pricing';
@@ -27,7 +28,7 @@ export async function sendPaymentLinkEmail(req: PaymentRequest, opts: { origin?:
   const amount = formatCents(req.amount_cents);
   const subject = `Payment request from Calgary Oaths - ${amount}`;
   const expiry = req.expires_at
-    ? `<p style="color:#6b7280;font-size:13px;">This link is valid until ${new Date(req.expires_at).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'long' })}.</p>`
+    ? `<p style="color:#6b7280;font-size:13px;">This link is valid until ${new Date(req.expires_at).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'long' })}.</p>`
     : '';
 
   const resp = await sendEmail({
@@ -84,7 +85,7 @@ export async function sendPaymentReceiptEmail(req: PaymentRequest, opts: { order
       <table style="border-collapse:collapse;font-size:14px;margin:12px 0;">
         <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">For</td><td style="padding:4px 0;">${escapeHtml(req.description)}</td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">Amount</td><td style="padding:4px 0;"><strong>${amount} CAD</strong></td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">Date</td><td style="padding:4px 0;">${new Date(req.paid_at || Date.now()).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' })}</td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#6b7280;">Date</td><td style="padding:4px 0;">${new Date(req.paid_at || Date.now()).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' })}</td></tr>
         ${req.stripe_payment_intent_id ? `<tr><td style="padding:4px 12px 4px 0;color:#6b7280;">Reference</td><td style="padding:4px 0;"><code>${escapeHtml(req.stripe_payment_intent_id)}</code></td></tr>` : ''}
       </table>
       ${balance}

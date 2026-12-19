@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 /**
  * Client-side helpers shared by /vendor/calendar and the dashboard calendar card.
  */
@@ -45,7 +46,7 @@ export function formatLastSync(iso: string | null, now = Date.now()): string {
   if (mins < 60) return `${mins} min ago`;
   const hours = Math.round(mins / 60);
   if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton', month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ, month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /** Start the Google/Microsoft OAuth flow (redirects the browser). Returns an error message on failure. */

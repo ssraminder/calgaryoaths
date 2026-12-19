@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
@@ -14,7 +15,7 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 
 function toCalgarDate(iso: string) {
   return new Date(iso).toLocaleString('en-CA', {
-    timeZone: 'America/Edmonton',
+    timeZone: CALGARY_TZ,
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -70,7 +71,7 @@ export default function SlotPicker({ commissionerId, locationId, onSelect }: Pro
   // Auto-advance to the week of the first available slot
   useEffect(() => {
     if (slots.length === 0) return;
-    const firstSlotDate = new Date(slots[0]).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+    const firstSlotDate = new Date(slots[0]).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ });
     const [y, m, d] = firstSlotDate.split('-').map(Number);
     const first = new Date(y, m - 1, d);
     // Check if the first slot is already visible in the current week
@@ -86,13 +87,13 @@ export default function SlotPicker({ commissionerId, locationId, onSelect }: Pro
 
   // Slots for the selected date (in Calgary local time)
   const slotsForDate = slots.filter((s) => {
-    const localDate = new Date(s).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+    const localDate = new Date(s).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ });
     return localDate === selectedDate;
   });
 
   // Available dates set
   const availableDates = new Set(
-    slots.map((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }))
+    slots.map((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }))
   );
 
   const canGoPrev = weekStart > today;
@@ -172,7 +173,7 @@ export default function SlotPicker({ commissionerId, locationId, onSelect }: Pro
         <div className="grid grid-cols-3 gap-2">
           {slotsForDate.map((s) => {
             const time = new Date(s).toLocaleTimeString('en-CA', {
-              timeZone: 'America/Edmonton',
+              timeZone: CALGARY_TZ,
               hour: 'numeric',
               minute: '2-digit',
               hour12: true,

@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { syncBookingCalendarEvents } from '@/lib/calendar-sync';
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     const apptDate = booking.appointment_datetime
       ? new Date(booking.appointment_datetime).toLocaleString('en-CA', {
-          timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short',
+          timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short',
         })
       : '';
     const isMobile = booking.delivery_mode === 'mobile';
@@ -164,11 +165,11 @@ export async function POST(req: NextRequest) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
     const respondUrl = `${siteUrl}/booking/respond?token=${customerToken}`;
     const newDate = new Date(proposed_datetime).toLocaleString('en-CA', {
-      timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short',
+      timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short',
     });
     const origDate = booking.appointment_datetime
       ? new Date(booking.appointment_datetime).toLocaleString('en-CA', {
-          timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short',
+          timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short',
         })
       : 'N/A';
 

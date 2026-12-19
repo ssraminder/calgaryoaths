@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { sendEmail } from '@/lib/email';
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
     if (booking.commissioner_id) {
       try {
         const proposedDate = booking.proposed_datetime
-          ? new Date(booking.proposed_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' })
+          ? new Date(booking.proposed_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' })
           : '';
         await sendPushToCommissioner(booking.commissioner_id, {
           title: 'Time Accepted',

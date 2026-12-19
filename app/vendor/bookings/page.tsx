@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ, calgaryDateStr, calgaryLocalToUtc } from '@/lib/calgary-time';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import StatusBadge from '@/components/admin/StatusBadge';
@@ -29,14 +30,7 @@ type View = 'upcoming' | 'archive' | 'all';
 
 /** Start of today in Calgary — today's appointments stay in Upcoming until the day is over. */
 function startOfTodayCalgary(): number {
-  const ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
-  const [y, m, d] = ymd.split('-').map(Number);
-  // Calgary is UTC-6 (MDT) or UTC-7 (MST); pick the offset that lands on local midnight
-  for (const offset of [6, 7]) {
-    const t = Date.UTC(y, m - 1, d, offset);
-    if (new Date(t).toLocaleTimeString('en-CA', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }).startsWith('00')) return t;
-  }
-  return Date.UTC(y, m - 1, d, 7);
+  return calgaryLocalToUtc(calgaryDateStr(new Date()), '00:00').getTime();
 }
 
 function isUpcoming(b: Booking, todayStart: number): boolean {
@@ -158,7 +152,7 @@ function VendorBookingsContent() {
                   <p className="mt-1 text-sm text-gray-600">{b.service_name}{locationLabel(b) && <span className="text-gray-400"> · {locationLabel(b)}</span>}</p>
                   <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
                     <span>
-                      {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+                      {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                     </span>
                     <span className="font-medium text-gray-700">
                       {b.vendor_total_payout_cents != null ? `$${(b.vendor_total_payout_cents / 100).toFixed(2)}` : b.vendor_payout_cents != null ? `$${(b.vendor_payout_cents / 100).toFixed(2)}` : ''}
@@ -189,7 +183,7 @@ function VendorBookingsContent() {
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{b.service_name}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{locationLabel(b) || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
-                        {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+                        {b.appointment_datetime ? new Date(b.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm"><StatusBadge status={b.status} /></td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{b.vendor_total_payout_cents != null ? `$${(b.vendor_total_payout_cents / 100).toFixed(2)}` : b.vendor_payout_cents != null ? `$${(b.vendor_payout_cents / 100).toFixed(2)}` : '—'}</td>

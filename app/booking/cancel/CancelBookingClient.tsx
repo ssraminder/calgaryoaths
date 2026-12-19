@@ -5,6 +5,7 @@
 //   < request_cancel_hours: no cancellation allowed
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -187,7 +188,7 @@ export default function CancelBookingClient() {
   // Confirmation screen
   const apptDate = booking?.appointment_datetime
     ? new Date(booking.appointment_datetime).toLocaleString('en-CA', {
-        timeZone: 'America/Edmonton',
+        timeZone: CALGARY_TZ,
         dateStyle: 'full',
         timeStyle: 'short',
       })

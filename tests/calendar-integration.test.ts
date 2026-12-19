@@ -3,6 +3,7 @@
  * and a fake Microsoft Graph: slots, scheduled sync, push on confirm/reschedule/
  * cancel, backfill, toggles, and failure handling.
  */
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { FakeSupabase } from './helpers/fake-supabase';
@@ -75,8 +76,8 @@ const conn = () => h.db.tables.co_calendar_connections[0];
 const booking = (id = RICK_ID) => h.db.tables.co_bookings.find((b) => b.id === id)!;
 const localTimes = (slots: string[], day: string) =>
   slots
-    .filter((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }) === day)
-    .map((s) => new Date(s).toLocaleTimeString('en-CA', { timeZone: 'America/Edmonton', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+    .filter((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }) === day)
+    .map((s) => new Date(s).toLocaleTimeString('en-CA', { timeZone: CALGARY_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
 
 async function getSlots(locationId = 'downtown-calgary', startDate = '2026-10-26') {
   const res = await slotsGET(new NextRequest(`http://localhost/api/booking/slots?commissionerId=raminder-shah&startDate=${startDate}&locationId=${locationId}`));

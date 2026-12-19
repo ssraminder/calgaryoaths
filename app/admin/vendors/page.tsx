@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
@@ -89,7 +90,7 @@ const applicationColumns: Column<Application>[] = [
     key: 'created_at',
     header: 'Applied',
     sortable: true,
-    render: (r) => new Date(r.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }),
+    render: (r) => new Date(r.created_at).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }),
   },
 ];
 

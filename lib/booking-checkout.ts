@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import Stripe from 'stripe';
 import { supabaseAdmin } from '@/lib/supabase-server';
 
@@ -147,7 +148,7 @@ export async function createCheckoutSessionForBooking(
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   const apptDate = new Date(appointmentDatetime).toLocaleString('en-CA', {
-    timeZone: 'America/Edmonton',
+    timeZone: CALGARY_TZ,
     dateStyle: 'medium',
     timeStyle: 'short',
   });

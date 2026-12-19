@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -583,7 +584,7 @@ export default function BookingForm({ onClose, rebookToken }: { onClose: () => v
             </button>
             {showDatePicker && (
               <input type="date" autoFocus
-                min={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }).replace(/\//g, '-')}
+                min={new Date().toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }).replace(/\//g, '-')}
                 max={(() => { const d = new Date(); d.setDate(d.getDate() + 13); return d.toISOString().slice(0, 10); })()}
                 value={dateFilter && dateFilter !== 'today' && dateFilter !== 'tomorrow' ? dateFilter : ''}
                 onChange={(e) => { setDateFilter(e.target.value); setShowDatePicker(false); }}
@@ -645,14 +646,14 @@ export default function BookingForm({ onClose, rebookToken }: { onClose: () => v
                 const soonest = opt.soonestSlot
                   ? (() => {
                       const slot = new Date(opt.soonestSlot);
-                      const calgaryDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+                      const calgaryDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: CALGARY_TZ });
                       const slotDateStr = calgaryDate(slot);
                       const todayStr = calgaryDate(new Date());
                       const tomorrowStr = calgaryDate(new Date(Date.now() + 86_400_000));
-                      const datePart = slot.toLocaleDateString('en-CA', { timeZone: 'America/Edmonton', month: 'short', day: 'numeric' });
+                      const datePart = slot.toLocaleDateString('en-CA', { timeZone: CALGARY_TZ, month: 'short', day: 'numeric' });
                       if (slotDateStr === todayStr) return `Today, ${datePart}`;
                       if (slotDateStr === tomorrowStr) return `Tomorrow, ${datePart}`;
-                      return slot.toLocaleDateString('en-CA', { timeZone: 'America/Edmonton', weekday: 'short', month: 'short', day: 'numeric' });
+                      return slot.toLocaleDateString('en-CA', { timeZone: CALGARY_TZ, weekday: 'short', month: 'short', day: 'numeric' });
                     })()
                   : null;
                 const isSelected = selectedOption?.locationId === opt.locationId;

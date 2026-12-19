@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 /**
  * Calendar links + location helpers for appointment emails.
  */
@@ -43,7 +44,7 @@ export function googleCalendarUrl({
     dates: `${fmt(start)}/${fmt(end)}`,
     details: description,
     location,
-    ctz: 'America/Edmonton',
+    ctz: CALGARY_TZ,
   });
 
   return `https://calendar.google.com/calendar/render?${params}`;
