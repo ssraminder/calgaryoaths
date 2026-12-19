@@ -1,12 +1,10 @@
+import { CALGARY_OFFSET_MINUTES } from '@/lib/calgary-time';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 
+/** Calgary is permanently UTC-6. */
 function calgaryOffset(): number {
-  const now = new Date();
-  const jan = new Date(now.getFullYear(), 0, 1).getTimezoneOffset();
-  const jul = new Date(now.getFullYear(), 6, 1).getTimezoneOffset();
-  const isDST = Math.min(jan, jul) === now.getTimezoneOffset();
-  return isDST ? -6 : -7;
+  return CALGARY_OFFSET_MINUTES / 60;
 }
 
 export async function GET(req: NextRequest) {

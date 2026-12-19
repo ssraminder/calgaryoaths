@@ -1,6 +1,7 @@
 // Stripe webhook handler — processes checkout.session.completed and charge.refunded events.
 // Updates booking status, generates cancel_token for customer self-service cancellation,
 // and sends confirmation emails (customer with cancel link, vendor, admin).
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { supabaseAdmin } from '@/lib/supabase-server';
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
 
       const apptDate = booking.appointment_datetime
         ? new Date(booking.appointment_datetime).toLocaleString('en-CA', {
-            timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short',
+            timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short',
           })
         : 'To be confirmed';
 

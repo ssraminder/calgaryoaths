@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Plus, Search } from 'lucide-react';
@@ -37,7 +38,7 @@ const columns: Column<Booking>[] = [
     render: (r) =>
       r.appointment_datetime
         ? new Date(r.appointment_datetime).toLocaleString('en-CA', {
-            timeZone: 'America/Edmonton',
+            timeZone: CALGARY_TZ,
             dateStyle: 'medium',
             timeStyle: 'short',
           })
@@ -59,7 +60,7 @@ const columns: Column<Booking>[] = [
     header: 'Created',
     sortable: true,
     render: (r) =>
-      new Date(r.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }),
+      new Date(r.created_at).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }),
   },
 ];
 

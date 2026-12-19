@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-server';
@@ -30,7 +31,7 @@ export async function POST(
     .single();
 
   const apptDate = booking.appointment_datetime
-    ? new Date(booking.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short' })
+    ? new Date(booking.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short' })
     : '';
   const isMobile = booking.delivery_mode === 'mobile';
 

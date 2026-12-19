@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState, useCallback } from 'react';
 import { DollarSign, Clock, TrendingUp, CalendarCheck, ChevronDown, ChevronUp, Info, Banknote } from 'lucide-react';
 import StatCard from '@/components/admin/StatCard';
@@ -56,7 +57,7 @@ const fmt = (cents: number | null | undefined) =>
 const fmtDate = (d: string | null) => {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('en-CA', {
-    timeZone: 'America/Edmonton',
+    timeZone: CALGARY_TZ,
     month: 'short',
     day: 'numeric',
     year: 'numeric',

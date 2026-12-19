@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     .insert({
       order_type,
       order_number,
-      // Calgary calendar date; the DB default would use the UTC date (tomorrow after 5 PM MST)
+      // Calgary calendar date; the DB default would use the UTC date (tomorrow after 6 PM Calgary time)
       order_date: calgaryToday(),
       status: 'draft',
       staff_user_id: staff.id,

@@ -5,6 +5,7 @@
  * Uses tsdav for Apple CalDAV.
  */
 
+import { CALGARY_TZ, calgaryLocalToUtc } from '@/lib/calgary-time';
 import { createDAVClient } from 'tsdav';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -188,7 +189,7 @@ export async function googleGetBusyTimes(
     body: JSON.stringify({
       timeMin,
       timeMax,
-      timeZone: 'America/Edmonton',
+      timeZone: CALGARY_TZ,
       items: [{ id: calendarId }],
     }),
   });
@@ -207,8 +208,8 @@ export async function googleCreateEvent(
       summary: event.title,
       description: event.description,
       location: event.location,
-      start: { dateTime: event.startTime, timeZone: 'America/Edmonton' },
-      end: { dateTime: event.endTime, timeZone: 'America/Edmonton' },
+      start: { dateTime: event.startTime, timeZone: CALGARY_TZ },
+      end: { dateTime: event.endTime, timeZone: CALGARY_TZ },
     }),
   });
   return data.id;
@@ -226,8 +227,8 @@ export async function googleUpdateEvent(
       summary: event.title,
       description: event.description,
       location: event.location,
-      start: { dateTime: event.startTime, timeZone: 'America/Edmonton' },
-      end: { dateTime: event.endTime, timeZone: 'America/Edmonton' },
+      start: { dateTime: event.startTime, timeZone: CALGARY_TZ },
+      end: { dateTime: event.endTime, timeZone: CALGARY_TZ },
     }),
   });
 }
@@ -452,16 +453,7 @@ export async function microsoftListEvents(
 
 /** All-day events are floating dates; treat them as Calgary midnight-to-midnight. */
 function calgaryMidnightUtc(dateTime: string): string {
-  const [y, m, d] = dateTime.slice(0, 10).split('-').map(Number);
-  // Try both Calgary offsets (-6 MDT, -7 MST) and keep the one that lands on local midnight
-  for (const offset of [6, 7]) {
-    const candidate = new Date(Date.UTC(y, m - 1, d, offset, 0, 0));
-    const localHour = Number(
-      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }).format(candidate)
-    );
-    if (localHour === 0) return candidate.toISOString();
-  }
-  return new Date(Date.UTC(y, m - 1, d, 7, 0, 0)).toISOString();
+  return calgaryLocalToUtc(dateTime.slice(0, 10), '00:00').toISOString();
 }
 
 function graphEventBody(event: CalendarEvent) {

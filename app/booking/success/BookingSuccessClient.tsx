@@ -2,6 +2,7 @@
 // Displays pending commissioner review notice, next steps, and cancellation info.
 'use client';
 
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -133,7 +134,7 @@ export default function BookingSuccessClient() {
 function AppointmentCard({ summary }: { summary: BookingSummary }) {
   const when = summary.appointmentDatetime
     ? new Date(summary.appointmentDatetime).toLocaleString('en-CA', {
-        timeZone: 'America/Edmonton',
+        timeZone: CALGARY_TZ,
         dateStyle: 'full',
         timeStyle: 'short',
       })

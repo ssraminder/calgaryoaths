@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ, calgaryLocalToUtc } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Download, Mail } from 'lucide-react';
@@ -152,7 +153,7 @@ export default function BookingDetailPage() {
   const fmtDate = (d: string | null) =>
     d
       ? new Date(d).toLocaleString('en-CA', {
-          timeZone: 'America/Edmonton',
+          timeZone: CALGARY_TZ,
           dateStyle: 'medium',
           timeStyle: 'short',
         })
@@ -441,7 +442,7 @@ export default function BookingDetailPage() {
                   setSaving(true);
                   await fetch(`/api/admin/bookings/${id}/propose`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ proposed_datetime: new Date(`${proposeDate}T${proposeTime}:00`).toISOString(), reason: proposeReason }),
+                    body: JSON.stringify({ proposed_datetime: calgaryLocalToUtc(proposeDate, proposeTime).toISOString(), reason: proposeReason }),
                   });
                   const d = await fetch(`/api/admin/bookings/${id}`).then(r => r.json());
                   setBooking(d); setNewStatus(d.status); setShowProposeModal(false); setSaving(false);
@@ -483,7 +484,7 @@ export default function BookingDetailPage() {
                   setSaving(true);
                   const res = await fetch(`/api/admin/bookings/${id}/set-time`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ appointment_datetime: new Date(`${setTimeDate}T${setTimeTime}:00`).toISOString() }),
+                    body: JSON.stringify({ appointment_datetime: calgaryLocalToUtc(setTimeDate, setTimeTime).toISOString() }),
                   });
                   if (res.ok) {
                     const d = await fetch(`/api/admin/bookings/${id}`).then(r => r.json());

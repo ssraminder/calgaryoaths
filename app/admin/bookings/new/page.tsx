@@ -1,5 +1,6 @@
 'use client';
 
+import { calgaryLocalToUtc } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle, Copy } from 'lucide-react';
@@ -54,7 +55,7 @@ export default function AdminNewBookingPage() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
-    const appointment_datetime = new Date(`${date}T${time}:00`).toISOString();
+    const appointment_datetime = calgaryLocalToUtc(date, time).toISOString();
     try {
       const res = await fetch('/api/admin/bookings/create-for-customer', {
         method: 'POST',

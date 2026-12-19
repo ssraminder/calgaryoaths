@@ -1,9 +1,19 @@
 /**
- * America/Edmonton date/time helpers that don't depend on the server's own
- * timezone (Netlify runs in UTC) and handle DST transitions per date.
+ * Calgary date/time helpers that don't depend on the server's own timezone
+ * (Netlify runs in UTC) or the visitor's browser.
+ *
+ * Alberta is permanently on UTC-6 (no more MST/UTC-7 in winter). We do NOT use
+ * the IANA zone "America/Edmonton": servers and browsers with older time zone
+ * data still switch it to UTC-7 in November, which shifts every booking by an
+ * hour. "Etc/GMT+6" is a fixed UTC-6 zone (the POSIX sign is inverted) that
+ * every runtime supports.
  */
 
-export const CALGARY_TZ = 'America/Edmonton';
+export const CALGARY_TZ = 'Etc/GMT+6';
+/** Fixed offset of Calgary from UTC, in minutes. */
+export const CALGARY_OFFSET_MINUTES = -360;
+/** ISO-8601 suffix for Calgary wall-clock strings, e.g. "2026-12-17T10:00:00-06:00". */
+export const CALGARY_ISO_OFFSET = '-06:00';
 
 const partsFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: CALGARY_TZ,
@@ -29,7 +39,7 @@ function calgaryParts(date: Date) {
   };
 }
 
-/** Offset of Calgary from UTC at the given instant, in minutes (e.g. -360 for MDT). */
+/** Offset of Calgary from UTC at the given instant, in minutes (always -360). */
 export function calgaryOffsetMinutes(date: Date): number {
   const p = calgaryParts(date);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
@@ -56,10 +66,7 @@ export function calgaryLocalToUtc(dateStr: string, time: string): Date {
   const [y, mo, d] = dateStr.split('-').map(Number);
   const [h, mi] = time.split(':').map(Number);
   const wallAsUtc = Date.UTC(y, mo - 1, d, h, mi, 0);
-  // Two passes: the offset can differ between the naive guess and the real instant around DST changes
-  let guess = wallAsUtc - calgaryOffsetMinutes(new Date(wallAsUtc)) * 60000;
-  guess = wallAsUtc - calgaryOffsetMinutes(new Date(guess)) * 60000;
-  return new Date(guess);
+  return new Date(wallAsUtc - CALGARY_OFFSET_MINUTES * 60000);
 }
 
 /** Add whole days to a YYYY-MM-DD string. */

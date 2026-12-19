@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { formatCents } from '@/lib/orders/pricing';
 
@@ -239,7 +240,7 @@ export async function buildBookingReceiptPdf(
     drawParagraph(booking.service_name || 'Commissioner of Oaths service', { size: 10, font: bold, spaceAfter: 1, maxWidth: colWidth, x: col2X });
     if (commissioner?.name) drawParagraph(`Commissioner: ${commissioner.name}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 1, maxWidth: colWidth, x: col2X });
     if (booking.appointment_datetime) {
-      const appt = new Date(booking.appointment_datetime).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' });
+      const appt = new Date(booking.appointment_datetime).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'medium', timeStyle: 'short' });
       drawParagraph(`Appointment: ${appt}`, { size: 9, color: rgb(0.35, 0.35, 0.35), spaceAfter: 1, maxWidth: colWidth, x: col2X });
     }
     drawParagraph(`Booking #: ${booking.id}`, { size: 8, color: rgb(0.5, 0.5, 0.5), spaceAfter: 0, maxWidth: colWidth, x: col2X });

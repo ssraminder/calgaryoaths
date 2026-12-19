@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ, calgaryLocalToUtc } from '@/lib/calgary-time';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, AlertTriangle, CheckCircle, Clock, ClipboardCheck } from 'lucide-react';
@@ -89,7 +90,7 @@ export default function VendorBookingDetailPage() {
   async function handlePropose() {
     if (!proposeDate || !proposeTime) return;
     setActing(true);
-    const proposed_datetime = new Date(`${proposeDate}T${proposeTime}:00`).toISOString();
+    const proposed_datetime = calgaryLocalToUtc(proposeDate, proposeTime).toISOString();
     await fetch(`/api/vendor/bookings/${id}/propose`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -117,7 +118,7 @@ export default function VendorBookingDetailPage() {
   async function handleSetTime() {
     if (!setTimeDate || !setTimeTime) return;
     setActing(true);
-    const appointment_datetime = new Date(`${setTimeDate}T${setTimeTime}:00`).toISOString();
+    const appointment_datetime = calgaryLocalToUtc(setTimeDate, setTimeTime).toISOString();
     const res = await fetch(`/api/vendor/bookings/${id}/set-time`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -163,7 +164,7 @@ export default function VendorBookingDetailPage() {
   if (!booking) return <p className="text-gray-500">Booking not found.</p>;
 
   const fmtDate = (d: string | null) =>
-    d ? new Date(d).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short' }) : '—';
+    d ? new Date(d).toLocaleString('en-CA', { timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short' }) : '—';
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

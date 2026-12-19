@@ -1,5 +1,6 @@
 'use client';
 
+import { CALGARY_TZ, CALGARY_OFFSET_MINUTES } from '@/lib/calgary-time';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle, Clock, Calendar } from 'lucide-react';
@@ -23,12 +24,9 @@ type AvailabilityRule = { day_of_week: number; start_time: string; end_time: str
 const SLOT_MINUTES = 30;
 const DAYS_AHEAD = 14;
 
+/** Calgary is permanently UTC-6. */
 function calgaryOffset(): number {
-  const now = new Date();
-  const jan = new Date(now.getFullYear(), 0, 1).getTimezoneOffset();
-  const jul = new Date(now.getFullYear(), 6, 1).getTimezoneOffset();
-  const isDST = Math.min(jan, jul) === now.getTimezoneOffset();
-  return isDST ? -6 : -7;
+  return CALGARY_OFFSET_MINUTES / 60;
 }
 
 function generateSlots(rules: AvailabilityRule[], bookedSet: Set<string>): Record<string, string[]> {
@@ -139,15 +137,15 @@ function VendorActionContent() {
   }
 
   const fmtDate = (d: string) => new Date(d).toLocaleString('en-CA', {
-    timeZone: 'America/Edmonton', dateStyle: 'full', timeStyle: 'short',
+    timeZone: CALGARY_TZ, dateStyle: 'full', timeStyle: 'short',
   });
   const fmtTime = (d: string) => new Date(d).toLocaleString('en-CA', {
-    timeZone: 'America/Edmonton', timeStyle: 'short',
+    timeZone: CALGARY_TZ, timeStyle: 'short',
   });
   const fmtDayLabel = (d: string) => {
     const [y, m, day] = d.split('-').map(Number);
     return new Date(y, m - 1, day).toLocaleDateString('en-CA', {
-      timeZone: 'America/Edmonton', weekday: 'short', month: 'short', day: 'numeric',
+      timeZone: CALGARY_TZ, weekday: 'short', month: 'short', day: 'numeric',
     });
   };
 

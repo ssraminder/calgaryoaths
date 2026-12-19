@@ -1,3 +1,4 @@
+import { CALGARY_TZ } from '@/lib/calgary-time';
 import { describe, it, expect } from 'vitest';
 import { computeAvailableSlots, type SlotInputs } from '@/lib/slots';
 
@@ -21,9 +22,9 @@ function base(overrides: Partial<SlotInputs> = {}): SlotInputs {
 }
 
 const local = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-CA', { timeZone: 'America/Edmonton', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  new Date(iso).toLocaleTimeString('en-CA', { timeZone: CALGARY_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const onDay = (slots: string[], day: string) =>
-  slots.filter((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }) === day).map(local);
+  slots.filter((s) => new Date(s).toLocaleDateString('en-CA', { timeZone: CALGARY_TZ }) === day).map(local);
 
 // Outlook "Busy" 06:15–12:00 MDT on Mon Oct 26 — the event from the bug report
 const busyMorning = { start: '2026-10-26T12:15:00.000Z', end: '2026-10-26T18:00:00.000Z' };
@@ -96,7 +97,7 @@ describe('computeAvailableSlots', () => {
     expect(onDay(slots, '2026-10-31')).toEqual(['10:00', '10:30']);
   });
 
-  it('keeps Calgary wall times across the Nov 1 DST change', () => {
+  it('keeps Calgary wall times across the old Nov 1 DST date', () => {
     const slots = computeAvailableSlots(base());
     expect(onDay(slots, '2026-11-02')[0]).toBe('11:00');
     expect(slots).toContain('2026-11-02T18:00:00.000Z');
